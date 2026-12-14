@@ -1,3 +1,4 @@
+
 const balanceEl = document.getElementById("balance");
 const incomeAmountEl = document.getElementById("income-amount");
 const expenseAmountEl = document.getElementById("expense-amount");
@@ -13,9 +14,13 @@ transactionFormEl.addEventListener("submit", addTransaction);
 function addTransaction(e) {
   e.preventDefault();
 
-  // get form values
   const description = descriptionEl.value.trim();
   const amount = parseFloat(amountEl.value);
+
+  if (description === "" || !Number.isFinite(amount) || amount === 0) {
+    alert("Please enter valid description and amount!");
+    return;
+  }
 
   transactions.push({
     id: Date.now(),
@@ -23,12 +28,15 @@ function addTransaction(e) {
     amount,
   });
 
-  localStorage.setItem("transactions", JSON.stringify(transactions));
-
+  saveTransactions();
   updateTransactionList();
   updateSummary();
 
   transactionFormEl.reset();
+}
+
+function saveTransactions() {
+  localStorage.setItem("transactions", JSON.stringify(transactions));
 }
 
 function updateTransactionList() {
@@ -44,56 +52,67 @@ function updateTransactionList() {
 
 function createTransactionElement(transaction) {
   const li = document.createElement("li");
+
   li.classList.add("transaction");
   li.classList.add(transaction.amount > 0 ? "income" : "expense");
 
-  li.innerHTML = `
-    <span>${transaction.description}</span>
-    <span>
-  
-    ${formatCurrency(transaction.amount)}
-      <button class="delete-btn" onclick="removeTransaction(${transaction.id})">x</button>
-    </span>
-  `;
+  const description = document.createElement("span");
+  description.textContent = transaction.description;
+
+  const details = document.createElement("span");
+  details.textContent = formatCurrency(transaction.amount);
+
+  const deleteButton = document.createElement("button");
+  deleteButton.textContent = "x";
+  deleteButton.classList.add("delete-btn");
+
+  deleteButton.addEventListener("click", () => {
+    removeTransaction(transaction.id);
+  });
+
+  details.appendChild(deleteButton);
+
+  li.appendChild(description);
+  li.appendChild(details);
 
   return li;
 }
 
 function updateSummary() {
-  // 100, -50, 200, -200 => 50
-  const balance = transactions.reduce((acc, transaction) => acc + transaction.amount, 0);
+  const balance = transactions.reduce(
+    (acc, transaction) => acc + transaction.amount, 0
+  );
 
   const income = transactions
-    .filter((transaction) => transaction.amount > 0)
-    .reduce((acc, transaction) => acc + transaction.amount, 0);
+    .filter((t) => t.amount > 0)
+    .reduce((acc, t) => acc + t.amount, 0);
 
   const expenses = transactions
-    .filter((transaction) => transaction.amount < 0)
-    .reduce((acc, transaction) => acc + transaction.amount, 0);
+    .filter((t) => t.amount < 0)
+    .reduce((acc, t) => acc + Math.abs(t.amount), 0);
 
-  // update ui => todo: fix the formatting
   balanceEl.textContent = formatCurrency(balance);
   incomeAmountEl.textContent = formatCurrency(income);
   expenseAmountEl.textContent = formatCurrency(expenses);
 }
 
 function formatCurrency(number) {
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "USD",
+    currency: "INR",
   }).format(number);
 }
 
 function removeTransaction(id) {
-  // filter out the one we wanted to delete
-  transactions = transactions.filter((transaction) => transaction.id !== id);
+  transactions = transactions.filter(
+    (transaction) => transaction.id !== id
+  );
 
-  localStorage.setItem("transcations", JSON.stringify(transactions));
-
+  saveTransactions();
   updateTransactionList();
   updateSummary();
 }
 
-// initial render
+// Initial render
 updateTransactionList();
 updateSummary();
